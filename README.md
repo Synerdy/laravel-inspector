@@ -2,6 +2,8 @@
 
 **English** · [Polski](README.pl.md)
 
+[![tests](https://github.com/Synerdy/laravel-inspector/actions/workflows/tests.yml/badge.svg)](https://github.com/Synerdy/laravel-inspector/actions/workflows/tests.yml)
+
 Answers one question: **is this Laravel app still a clean install, or did I already build something in it?**
 
 You spin up an app in Herd, come back three months later, and cannot remember whether it was a scratch install

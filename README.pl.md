@@ -2,6 +2,8 @@
 
 [English](README.md) · **Polski**
 
+[![tests](https://github.com/Synerdy/laravel-inspector/actions/workflows/tests.yml/badge.svg)](https://github.com/Synerdy/laravel-inspector/actions/workflows/tests.yml)
+
 Odpowiada na jedno pytanie: **czy ta aplikacja Laravel to nadal czysta instalacja, czy już coś w niej zbudowałem?**
 
 Stawiasz apkę w Herdzie, wracasz do niej po trzech miesiącach i nie pamiętasz, czy to była instalacja na próbę,
