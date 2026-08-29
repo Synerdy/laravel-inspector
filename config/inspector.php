@@ -60,6 +60,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Starter kits
+    |--------------------------------------------------------------------------
+    |
+    | An app created with a starter kit ships dozens of files you did not type.
+    | They are detected (from composer.json, package.json and marker paths),
+    | counted, and reported as one line naming the kit instead of flooding the
+    | listing. An app with a kit and nothing else still counts as clean.
+    |
+    | Set to false to switch this off and have those files listed as yours, or
+    | to an array to replace the built-in definitions.
+    |
+    */
+
+    'starter_kits' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Categories
     |--------------------------------------------------------------------------
     |

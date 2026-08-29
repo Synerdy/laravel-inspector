@@ -13,7 +13,8 @@ final class InspectCommand extends Command
     protected $signature = 'inspect
         {--json : Output the report as JSON instead of text}
         {--all : List every file instead of the first few per category}
-        {--limit=10 : How many files to list per category}';
+        {--limit=10 : How many files to list per category}
+        {--starter-kit-files : List the files a starter kit installed, instead of just counting them}';
 
     /** @var string */
     protected $description = 'Check whether this app is still a clean Laravel install, and list what was added';
@@ -30,10 +31,15 @@ final class InspectCommand extends Command
                 (string) json_encode($report->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
             );
         } else {
-            (new ReportRenderer($this->output))->render($report, $this->limit());
+            (new ReportRenderer($this->output))->render(
+                $report,
+                $this->limit(),
+                (bool) $this->option('starter-kit-files'),
+            );
         }
 
-        // 0 = clean install, 1 = something was added. Useful in scripts and CI.
+        // 0 = clean install (with or without a starter kit), 1 = somebody has
+        // been working in here. Useful in scripts and CI.
         return $report->isClean() ? self::SUCCESS : self::FAILURE;
     }
 

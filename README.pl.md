@@ -32,38 +32,50 @@ php artisan inspect
 ```
   Laravel Inspector
 
-  Path       C:/Users/marcin/Herd/synertest
-  Laravel    13.0.0
-  Scanned    app, bootstrap, config, database, public, resources, routes, tests (absent: lang)
-  Files      110 scanned, 40 stock, 70 added
+  Path         C:/Users/marcin/Herd/modsxtest1
+  Laravel      13.0.0
+  Starter kit  Livewire starter kit (livewire/flux ^2.13.1)
+  Scanned      app, bootstrap, config, database, public, resources, routes, tests (absent: lang)
+  Files        95 scanned, 36 stock, 54 from starter kit, 5 added
 
-   NOT CLEAN  70 file(s) added on top of the Laravel skeleton.
+   NOT CLEAN  5 file(s) added.
 
-  Controllers (2)
-    app/Http/Controllers/Marcin.php 2026-01-21
-    app/Http/Controllers/ModxAdmin/cos.php 2026-01-21
+  Views (2)
+    resources/views/components/passkey-registration.blade.php 2026-08-24
+    resources/views/components/passkey-verify.blade.php 2026-08-24
 
-  Models (2)
-    app/Models/Admin/Test.php 2025-12-27
-    app/Models/ModxAdm/Test.php 2025-12-27
+  Migrations (1)
+    database/migrations/2024_01_01_000000_create_passkeys_table.php 2026-08-24
 
-  Console commands (7)
-    app/Console/Commands/Modules/ModulesBackup.php 2026-01-02
-    ... and 1 more (use --all)
+  Published config (1)
+    config/modsx.php 2026-08-27
+
+  Frontend sources (1)
+    resources/js/passkeys.js 2026-08-24
+
+  Livewire starter kit (livewire/flux ^2.13.1) (54 file(s), not listed -- use --starter-kit-files)
 
   Not checked
-  File contents are never compared, only file names. Edits made inside these
-  stock files are therefore invisible to this report:
-    routes/web.php
+  Only file names are compared, not contents. Edits inside these stock
+  files are invisible to this report:
     resources/views/welcome.blade.php
     app/Models/User.php
+    app/Providers/AppServiceProvider.php
+    bootstrap/app.php
+    database/seeders/DatabaseSeeder.php
+  routes/web.php was compared and matches the starter kit version.
 ```
 
-Na świeżej aplikacji z `laravel new`:
+### Trzy werdykty
 
-```
-   CLEAN INSTALL  nothing beyond the Laravel skeleton.
-```
+| Werdykt | Kod wyjścia | Znaczenie |
+| --- | --- | --- |
+| `CLEAN INSTALL` | `0` | Gołe `laravel new`. Nic ponad szkieletem. |
+| `CLEAN INSTALL` + nazwa kitu | `0` | Utworzona ze starter kitem, nic na nim nie zbudowane. |
+| `NOT CLEAN` | `1` | Są dodane pliki albo zmieniony plik domyślny. |
+
+Środkowy przypadek to ten, którego wcześniej nie dało się odróżnić: apka z `laravel new --livewire` ma około
+60 plików, których nigdy nie napisałeś, i nadal jest pustym projektem.
 
 ### Opcje
 
@@ -72,15 +84,10 @@ Na świeżej aplikacji z `laravel new`:
 | `--json` | Zwraca raport jako JSON zamiast tekstu |
 | `--all` | Listuje wszystkie pliki zamiast kilku pierwszych w kategorii |
 | `--limit=N` | Ile plików listować w kategorii (domyślnie `10`) |
+| `--starter-kit-files` | Wypisuje pliki starter kitu zamiast tylko je zliczać |
 
-### Kody wyjścia
-
-| Kod | Znaczenie |
-| --- | --- |
-| `0` | Czysta instalacja — nic ponad szkieletem |
-| `1` | Są dodane pliki |
-
-Dzięki temu da się to oskryptować — żeby znaleźć nietknięte apki w katalogu pełnym projektów:
+Kod wyjścia niesie informację, więc da się to oskryptować — żeby znaleźć nietknięte apki w katalogu pełnym
+projektów:
 
 ```bash
 for app in ~/Herd/*/; do
@@ -94,6 +101,8 @@ done
 ```
 
 ## Jak to rozstrzyga
+
+### Pliki — po nazwie
 
 Wykrywanie działa po **nazwie pliku**, względem wbudowanej listy plików, które wchodzą w skład gołej aplikacji
 `laravel/laravel`. Lista jest sumą wersji od Laravela 9 do 13, więc pakiet nigdy nie pyta, której wersji
@@ -113,26 +122,35 @@ Nigdy nieskanowane: `vendor`, `node_modules`, `storage`, `bootstrap/cache`, `pub
 Opublikowane pliki paczek w `resources/views/vendor/` i `public/vendor/` **są** raportowane — opublikowałeś je
 świadomie, więc należą do tego, co zrobiłeś z aplikacją.
 
+### Starter kity — nazwane, policzone, zwinięte
+
+Aplikacja utworzona z Breeze, Jetstream albo jednym ze starter kitów z Laravela 12+ ma kilkadziesiąt plików,
+których nie napisałeś. Kit jest rozpoznawany z `composer.json`, `package.json` i charakterystycznych ścieżek —
+te dwa manifesty są czytane wyłącznie po to, żeby nazwać kit, i nigdy nie trafiają do raportu jako pliki
+aplikacji — a jego pliki są odkładane na bok, zliczane i pokazywane jako jedna linia, zamiast zalewać listę.
+
+Przypisywanie plików do kitu jest celowo zachowawcze. Wzorce obejmują podkatalogi, które kit ewidentnie posiada
+(swoje strony logowania, swoje layouty, swoje testy) i zostawiają w spokoju miejsca niejednoznaczne. Pokazanie
+pliku kitu jako Twojego to drobna niedogodność; ukrycie pliku, który napisałeś, byłoby błędną odpowiedzią —
+więc pakiet woli pokazać za dużo.
+
+### routes/web.php — po treści
+
+`routes/web.php` to miejsce, gdzie ląduje pierwsza trasa nowego projektu, więc jego treść **jest** porównywana —
+to jedyny domyślny plik, którego zawartość jest znana na tyle dobrze, żeby ją sprawdzać.
+
+Porównanie jest strukturalne, nie bajt po bajcie: plik przechodzi przez tokenizer PHP i jest oczyszczany
+z białych znaków, komentarzy i importów. Przeformatowanie, końce linii CRLF, dopisany `declare(strict_types=1)`
+i inna wersja Laravela przechodzą jako nietknięte, a jedna dodana trasa już nie. Znane domyślne formy z Laravela
+9–13 oraz ze starter kitów są rozpoznawane z nazwy, więc `web.php` napisany przez kit nie jest brany za Twoją
+zmianę.
+
 ### Czego nie robi
 
-**Nigdy nie porównuje treści plików.** Trasa dopisana do `routes/web.php`, przerobiony
-`resources/views/welcome.blade.php`, relacja dodana w `app/Models/User.php` — nic z tego nie zostanie
-zgłoszone, bo nazwa pliku nadal jest domyślna. Raport wypisuje takie pliki wprost w sekcji „Not checked",
-zamiast pozwalać Ci założyć, że są nietknięte.
-
-**Starter kity wyglądają jak Twoja praca.** Aplikacja utworzona ze starter kitem (Livewire, React, Vue) ma
-kilkadziesiąt widoków, akcji i testów, których nie napisałeś. Zostaną poprawnie zgłoszone jako „nie należą do
-gołej instalacji Laravela" — co jest prawdą, ale zwykle nie o to Ci chodzi. Wyciszysz je przez `expected`:
-
-```php
-// config/inspector.php
-'expected' => [
-    'app/Livewire/Actions/Logout.php',
-    'app/Actions/Fortify/**',
-    'resources/views/livewire/**',
-    'tests/Feature/Auth/**',
-],
-```
+**Każdy inny domyślny plik jest porównywany wyłącznie po nazwie.** Przerobiony
+`resources/views/welcome.blade.php`, relacja dodana w `app/Models/User.php`, middleware zarejestrowany
+w `bootstrap/app.php` — nic z tego nie zostanie zgłoszone. Raport wypisuje takie pliki wprost w sekcji
+„Not checked", zamiast pozwalać Ci założyć, że są nietknięte.
 
 ## Konfiguracja
 
@@ -149,7 +167,12 @@ return [
     ],
 
     // Traktowane jak część bazy, ponad gołym szkieletem Laravela.
+    // Użyj tego na wszystko inne, czego nie napisałeś sam.
     'expected' => [],
+
+    // true — wykrywaj i zwijaj starter kity, false — listuj ich pliki jako
+    // Twoje, tablica — podmień wbudowane definicje.
+    'starter_kits' => true,
 
     // Podmiana wbudowanego grupowania. Wygrywa pierwszy pasujący wzorzec.
     'categories' => null,
@@ -164,13 +187,18 @@ poziomie.
 
 ```php
 use Synerdy\LaravelInspector\Inspection\Inspector;
+use Synerdy\LaravelInspector\Inspection\Verdict;
 
 $report = app(Inspector::class)->inspect(base_path(), app()->version());
 
-$report->isClean();      // bool
-$report->addedCount();   // int
-$report->categories;     // Category[] — key, label, files
-$report->toArray();      // ładunek JSON-a
+$report->verdict;              // Verdict::Clean | CleanWithStarterKit | Modified
+$report->isClean();            // bool — false tylko dla Verdict::Modified
+$report->addedCount();         // int
+$report->categories;           // Category[] — key, label, files
+$report->starterKits;          // StarterKit[] — label, package, version, files
+$report->starterKitNames();    // string[]
+$report->touchedStockFiles();  // StockFileStatus[] — zmienione pliki domyślne
+$report->toArray();            // ładunek JSON-a
 ```
 
 ## Testy

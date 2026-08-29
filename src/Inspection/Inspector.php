@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Synerdy\LaravelInspector\Inspection;
 
 use Synerdy\LaravelInspector\Analysis\Categorizer;
+use Synerdy\LaravelInspector\Analysis\StarterKit;
+use Synerdy\LaravelInspector\Analysis\StarterKitDetector;
+use Synerdy\LaravelInspector\Analysis\StockFileAnalyzer;
+use Synerdy\LaravelInspector\Analysis\StockFileStatus;
 use Synerdy\LaravelInspector\Scanning\ProjectFile;
 use Synerdy\LaravelInspector\Scanning\ProjectScanner;
 use Synerdy\LaravelInspector\Support\DefaultFiles;
@@ -12,7 +16,8 @@ use Synerdy\LaravelInspector\Support\PathMatcher;
 
 /**
  * Walks the application directories, drops everything that ships with a stock
- * Laravel install, and groups what is left.
+ * Laravel install, sets aside whatever a starter kit put there, and groups what
+ * is genuinely left over.
  */
 final class Inspector
 {
@@ -23,6 +28,8 @@ final class Inspector
     public function __construct(
         private readonly ProjectScanner $scanner,
         private readonly Categorizer $categorizer,
+        private readonly StarterKitDetector $starterKits,
+        private readonly StockFileAnalyzer $stockFiles,
         private readonly array $scanDirectories,
         private readonly array $defaultPatterns,
     ) {}
@@ -33,22 +40,84 @@ final class Inspector
 
         ['files' => $files, 'missing' => $missing] = $this->scanner->scan($root, $this->scanDirectories);
 
-        $added = array_values(array_filter(
+        $nonDefault = array_values(array_filter(
             $files,
             fn (ProjectFile $file): bool => ! PathMatcher::matchesAny($file->path, $this->defaultPatterns),
         ));
 
+        [$starterKits, $added] = $this->attributeToStarterKits($root, $nonDefault);
+
+        $stockFiles = $this->stockFiles->analyze($root);
+
         return new Report(
             root: $root,
             laravelVersion: $laravelVersion,
+            verdict: $this->verdict($added, $starterKits, $stockFiles),
             scannedDirectories: array_values(array_diff($this->scanDirectories, $missing)),
             missingDirectories: $missing,
             filesScanned: count($files),
-            defaultFiles: count($files) - count($added),
+            defaultFiles: count($files) - count($nonDefault),
             added: $added,
             categories: $this->categorizer->categorize($added),
+            starterKits: $starterKits,
+            stockFiles: $stockFiles,
             uncheckedDefaults: $this->uncheckedDefaults($root),
         );
+    }
+
+    /**
+     * Split the non-default files into "a starter kit put this here" and
+     * "somebody wrote this".
+     *
+     * @param  ProjectFile[]  $files
+     * @return array{0: StarterKit[], 1: ProjectFile[]}
+     */
+    private function attributeToStarterKits(string $root, array $files): array
+    {
+        $kits = $this->starterKits->detect($root);
+
+        if ($kits === []) {
+            return [[], $files];
+        }
+
+        $claimed = [];
+        $detected = [];
+
+        foreach ($kits as $kit) {
+            $own = array_values(array_filter(
+                $files,
+                static fn (ProjectFile $file): bool => PathMatcher::matchesAny($file->path, $kit->patterns),
+            ));
+
+            foreach ($own as $file) {
+                $claimed[$file->path] = true;
+            }
+
+            $detected[] = $kit->withFiles($own);
+        }
+
+        $remaining = array_values(array_filter(
+            $files,
+            static fn (ProjectFile $file): bool => ! isset($claimed[$file->path]),
+        ));
+
+        return [$detected, $remaining];
+    }
+
+    /**
+     * @param  ProjectFile[]  $added
+     * @param  StarterKit[]  $starterKits
+     * @param  StockFileStatus[]  $stockFiles
+     */
+    private function verdict(array $added, array $starterKits, array $stockFiles): Verdict
+    {
+        $touchedStockFile = array_filter($stockFiles, static fn (StockFileStatus $s): bool => ! $s->untouched);
+
+        if ($added !== [] || $touchedStockFile !== []) {
+            return Verdict::Modified;
+        }
+
+        return $starterKits === [] ? Verdict::Clean : Verdict::CleanWithStarterKit;
     }
 
     /**

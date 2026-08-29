@@ -114,17 +114,18 @@ final class DefaultFiles
     }
 
     /**
-     * Stock files that developers routinely edit in place.
+     * Stock files that developers routinely edit in place and whose content
+     * this package does not compare.
      *
-     * Their content is never inspected, so the report names the ones that are
-     * actually present instead of quietly implying they are untouched.
+     * The report names the ones that are actually present instead of quietly
+     * implying they are untouched. routes/web.php is deliberately absent: its
+     * default content is known, so StockFileAnalyzer checks it for real.
      *
      * @return string[]
      */
     public static function commonlyEdited(): array
     {
         return [
-            'routes/web.php',
             'routes/api.php',
             'resources/views/welcome.blade.php',
             'app/Models/User.php',

@@ -21,8 +21,28 @@ final class SkeletonFixture
         $this->root = rtrim(sys_get_temp_dir(), '/\\') . '/laravel-inspector-' . bin2hex(random_bytes(6));
 
         foreach (self::stockFiles() as $path) {
-            $this->write($path, '<?php // stock');
+            $this->write($path, self::stockContents()[$path] ?? '<?php // stock');
         }
+    }
+
+    /**
+     * Files whose real content matters, because the package compares it.
+     *
+     * @return array<string, string>
+     */
+    public static function stockContents(): array
+    {
+        return [
+            'routes/web.php' => <<<'PHP'
+                <?php
+
+                use Illuminate\Support\Facades\Route;
+
+                Route::get('/', function () {
+                    return view('welcome');
+                });
+                PHP,
+        ];
     }
 
     public function root(): string

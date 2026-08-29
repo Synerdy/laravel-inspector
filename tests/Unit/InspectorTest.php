@@ -6,8 +6,11 @@ namespace Synerdy\LaravelInspector\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Synerdy\LaravelInspector\Analysis\Categorizer;
+use Synerdy\LaravelInspector\Analysis\StarterKitDetector;
+use Synerdy\LaravelInspector\Analysis\StockFileAnalyzer;
 use Synerdy\LaravelInspector\Inspection\Inspector;
 use Synerdy\LaravelInspector\Inspection\Report;
+use Synerdy\LaravelInspector\Inspection\Verdict;
 use Synerdy\LaravelInspector\Scanning\ProjectScanner;
 use Synerdy\LaravelInspector\Support\DefaultFiles;
 use Synerdy\LaravelInspector\Support\IgnoreList;
@@ -134,9 +137,168 @@ final class InspectorTest extends TestCase
     {
         $report = $this->inspect();
 
-        $this->assertContains('routes/web.php', $report->uncheckedDefaults);
         $this->assertContains('resources/views/welcome.blade.php', $report->uncheckedDefaults);
-        $this->assertNotContains('routes/api.php', $report->uncheckedDefaults);
+        $this->assertContains('app/Models/User.php', $report->uncheckedDefaults);
+
+        // routes/web.php has known content, so it is compared for real rather
+        // than listed as unchecked.
+        $this->assertNotContains('routes/web.php', $report->uncheckedDefaults);
+    }
+
+    public function test_an_untouched_routes_file_is_recognised(): void
+    {
+        $report = $this->inspect();
+
+        $this->assertCount(1, $report->stockFiles);
+        $this->assertSame('routes/web.php', $report->stockFiles[0]->path);
+        $this->assertTrue($report->stockFiles[0]->untouched);
+        $this->assertSame('Laravel skeleton', $report->stockFiles[0]->origin);
+        $this->assertSame(Verdict::Clean, $report->verdict);
+    }
+
+    public function test_a_single_added_route_makes_the_app_modified(): void
+    {
+        $this->app->write('routes/web.php', <<<'PHP'
+            <?php
+
+            use Illuminate\Support\Facades\Route;
+
+            Route::get('/', function () {
+                return view('welcome');
+            });
+
+            Route::get('/about', function () {
+                return view('about');
+            });
+            PHP);
+
+        $report = $this->inspect();
+
+        $this->assertSame(Verdict::Modified, $report->verdict);
+        $this->assertFalse($report->isClean());
+        $this->assertSame(0, $report->addedCount());
+        $this->assertSame(['routes/web.php'], array_map(
+            static fn ($status) => $status->path,
+            $report->touchedStockFiles(),
+        ));
+    }
+
+    public function test_reformatting_and_comments_do_not_count_as_an_edit(): void
+    {
+        // Same routes, different formatting, CRLF line endings, extra comment
+        // and an unused import.
+        $this->app->write('routes/web.php', str_replace("\n", "\r\n", <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Illuminate\Support\Facades\Route;
+            use Illuminate\Support\Str;
+
+            // The home page. See https://example.com/docs for details.
+            Route::get('/', function () { return view('welcome'); });
+            PHP));
+
+        $this->assertSame(Verdict::Clean, $this->inspect()->verdict);
+    }
+
+    public function test_a_starter_kit_is_named_and_its_files_are_kept_out_of_the_listing(): void
+    {
+        $this->app->write('composer.json', json_encode([
+            'require' => ['laravel/framework' => '^13.0', 'livewire/flux' => '^2.4'],
+        ]));
+
+        foreach ([
+            'app/Livewire/Actions/Logout.php',
+            'app/Actions/Fortify/CreateNewUser.php',
+            'config/fortify.php',
+            'resources/views/dashboard.blade.php',
+            'resources/views/partials/head.blade.php',
+            'tests/Feature/Auth/AuthenticationTest.php',
+        ] as $path) {
+            $this->app->write($path);
+        }
+
+        $report = $this->inspect();
+
+        $this->assertSame(Verdict::CleanWithStarterKit, $report->verdict);
+        $this->assertTrue($report->isClean());
+        $this->assertSame(0, $report->addedCount());
+        $this->assertSame([], $report->categories);
+        $this->assertSame(6, $report->starterKitFileCount());
+        $this->assertSame(['Livewire starter kit (livewire/flux ^2.4)'], $report->starterKitNames());
+    }
+
+    public function test_your_own_files_are_still_reported_next_to_a_starter_kit(): void
+    {
+        $this->app->write('composer.json', json_encode([
+            'require' => ['livewire/flux' => '^2.4'],
+        ]));
+        $this->app->write('app/Livewire/Actions/Logout.php');
+        $this->app->write('tests/Feature/Auth/AuthenticationTest.php');
+        $this->app->write('app/Http/Controllers/PostController.php');
+
+        $report = $this->inspect();
+
+        $this->assertSame(Verdict::Modified, $report->verdict);
+        $this->assertSame(['app/Http/Controllers/PostController.php'], $this->addedPaths($report));
+        $this->assertSame(2, $report->starterKitFileCount());
+    }
+
+    public function test_a_starter_kit_variant_of_the_routes_file_is_not_an_edit(): void
+    {
+        $this->app->write('composer.json', json_encode(['require' => ['livewire/flux' => '^2.4']]));
+        $this->app->write('app/Livewire/Actions/Logout.php');
+        $this->app->write('routes/web.php', <<<'PHP'
+            <?php
+
+            use Illuminate\Support\Facades\Route;
+
+            Route::view('/', 'welcome')->name('home');
+
+            Route::middleware(['auth', 'verified'])->group(function () {
+                Route::view('dashboard', 'dashboard')->name('dashboard');
+            });
+
+            require __DIR__.'/settings.php';
+            PHP);
+
+        $report = $this->inspect();
+
+        $this->assertSame([], $report->touchedStockFiles());
+        $this->assertSame('starter kit', $report->stockFiles[0]->origin);
+        $this->assertSame(Verdict::CleanWithStarterKit, $report->verdict);
+    }
+
+    public function test_starter_kit_detection_can_be_switched_off(): void
+    {
+        $this->app->write('composer.json', json_encode(['require' => ['livewire/flux' => '^2.4']]));
+        $this->app->write('app/Livewire/Actions/Logout.php');
+
+        $report = $this->inspect(detectStarterKits: false);
+
+        $this->assertSame(Verdict::Modified, $report->verdict);
+        $this->assertSame(['app/Livewire/Actions/Logout.php'], $this->addedPaths($report));
+    }
+
+    public function test_a_closure_use_clause_survives_normalisation(): void
+    {
+        $code = <<<'PHP'
+            <?php
+
+            use Illuminate\Support\Facades\Route;
+
+            $slug = 'x';
+
+            Route::get('/', function () use ($slug) {
+                return view($slug);
+            });
+            PHP;
+
+        $normalized = StockFileAnalyzer::normalize($code);
+
+        $this->assertStringContainsString('use($slug)', $normalized);
+        $this->assertStringNotContainsString('Illuminate', $normalized);
     }
 
     public function test_directories_that_do_not_exist_are_listed_as_absent(): void
@@ -151,11 +313,13 @@ final class InspectorTest extends TestCase
     /**
      * @param  string[]  $expected
      */
-    private function inspect(array $expected = []): Report
+    private function inspect(array $expected = [], bool $detectStarterKits = true): Report
     {
         $inspector = new Inspector(
             new ProjectScanner(IgnoreList::default()),
             Categorizer::default(),
+            $detectStarterKits ? StarterKitDetector::default() : new StarterKitDetector([]),
+            StockFileAnalyzer::default(),
             ['app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'tests'],
             [...DefaultFiles::patterns(), ...$expected],
         );

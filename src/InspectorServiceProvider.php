@@ -6,6 +6,8 @@ namespace Synerdy\LaravelInspector;
 
 use Illuminate\Support\ServiceProvider;
 use Synerdy\LaravelInspector\Analysis\Categorizer;
+use Synerdy\LaravelInspector\Analysis\StarterKitDetector;
+use Synerdy\LaravelInspector\Analysis\StockFileAnalyzer;
 use Synerdy\LaravelInspector\Console\InspectCommand;
 use Synerdy\LaravelInspector\Inspection\Inspector;
 use Synerdy\LaravelInspector\Scanning\ProjectScanner;
@@ -19,7 +21,7 @@ final class InspectorServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__ . '/../config/inspector.php', 'inspector');
 
         $this->app->singleton(Inspector::class, function ($app): Inspector {
-            /** @var array{directories?: string[], ignore?: array{directories?: string[], files?: string[]}, expected?: string[], categories?: array<string, array{label: string, patterns: string[]}>|null} $config */
+            /** @var array<string, mixed> $config */
             $config = $app['config']->get('inspector', []);
 
             $ignore = IgnoreList::default()->merge(
@@ -28,10 +30,15 @@ final class InspectorServiceProvider extends ServiceProvider
             );
 
             $categories = $config['categories'] ?? null;
+            $starterKits = $config['starter_kits'] ?? null;
 
             return new Inspector(
                 new ProjectScanner($ignore),
                 is_array($categories) ? new Categorizer($categories) : Categorizer::default(),
+                $starterKits === false
+                    ? new StarterKitDetector([])
+                    : (is_array($starterKits) ? new StarterKitDetector($starterKits) : StarterKitDetector::default()),
+                StockFileAnalyzer::default(),
                 $config['directories'] ?? [],
                 [...DefaultFiles::patterns(), ...($config['expected'] ?? [])],
             );
