@@ -1,0 +1,52 @@
+{
+    "name": "synerdy/laravel-inspector",
+    "description": "Tells you whether a Laravel app is still a clean install, and lists every file the developer added on top of it.",
+    "keywords": [
+        "laravel",
+        "inspector",
+        "audit",
+        "clean-install",
+        "scaffolding"
+    ],
+    "homepage": "https://github.com/synerdy/laravel-inspector",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Synerdy",
+            "email": "szajens@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "ext-json": "*",
+        "illuminate/console": "^9.0|^10.0|^11.0|^12.0|^13.0",
+        "illuminate/support": "^9.0|^10.0|^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^7.0|^8.0|^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^9.6|^10.5|^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Synerdy\\LaravelInspector\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Synerdy\\LaravelInspector\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Synerdy\\LaravelInspector\\InspectorServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
