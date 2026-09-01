@@ -270,6 +270,40 @@ final class InspectorTest extends TestCase
         $this->assertSame(Verdict::CleanWithStarterKit, $report->verdict);
     }
 
+    public function test_a_starter_kit_does_not_swallow_your_own_layouts_partials_or_livewire_views(): void
+    {
+        $this->app->write('composer.json', json_encode(['require' => ['livewire/flux' => '^2.4']]));
+
+        // What the kit ships.
+        foreach ([
+            'resources/views/layouts/app.blade.php',
+            'resources/views/layouts/app/sidebar.blade.php',
+            'resources/views/layouts/auth.blade.php',
+            'resources/views/layouts/auth/split.blade.php',
+            'resources/views/partials/head.blade.php',
+            'resources/views/livewire/auth/login.blade.php',
+            'app/Livewire/Actions/Logout.php',
+        ] as $path) {
+            $this->app->write($path);
+        }
+
+        // What you wrote, in the very same directories.
+        foreach ($mine = [
+            'app/Livewire/Actions/PublishPost.php',
+            'resources/views/layouts/modsx-blog/index.blade.php',
+            'resources/views/livewire/posts/index.blade.php',
+            'resources/views/partials/footer.blade.php',
+        ] as $path) {
+            $this->app->write($path);
+        }
+
+        $report = $this->inspect();
+
+        sort($mine);
+        $this->assertSame($mine, $this->addedPaths($report));
+        $this->assertSame(7, $report->starterKitFileCount());
+    }
+
     public function test_starter_kit_detection_can_be_switched_off(): void
     {
         $this->app->write('composer.json', json_encode(['require' => ['livewire/flux' => '^2.4']]));
@@ -299,6 +333,28 @@ final class InspectorTest extends TestCase
 
         $this->assertStringContainsString('use($slug)', $normalized);
         $this->assertStringNotContainsString('Illuminate', $normalized);
+    }
+
+    public function test_an_empty_directory_is_never_called_clean(): void
+    {
+        $empty = rtrim(sys_get_temp_dir(), '/\\') . '/laravel-inspector-empty-' . bin2hex(random_bytes(4));
+        mkdir($empty);
+
+        try {
+            $report = (new Inspector(
+                new ProjectScanner(IgnoreList::default()),
+                Categorizer::default(),
+                StarterKitDetector::default(),
+                StockFileAnalyzer::default(),
+                ['app', 'config', 'resources', 'routes'],
+                DefaultFiles::patterns(),
+            ))->inspect($empty);
+
+            $this->assertSame(Verdict::NothingToInspect, $report->verdict);
+            $this->assertFalse($report->isClean());
+        } finally {
+            rmdir($empty);
+        }
     }
 
     public function test_directories_that_do_not_exist_are_listed_as_absent(): void

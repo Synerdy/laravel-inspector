@@ -169,7 +169,7 @@ final class StarterKitDetector
                     'resources/views/auth/**',
                     'resources/views/profile/**',
                     'resources/views/teams/**',
-                    'resources/views/layouts/**',
+                    ...self::layoutFiles('resources/views/layouts'),
                     'resources/views/navigation-menu.blade.php',
                     'resources/views/dashboard.blade.php',
                     'resources/views/policy.blade.php',
@@ -212,10 +212,9 @@ final class StarterKitDetector
                     'app/View/Components/AppLayout.php',
                     'app/View/Components/GuestLayout.php',
                     'resources/views/auth/**',
-                    'resources/views/layouts/**',
+                    ...self::layoutFiles('resources/views/layouts'),
                     'resources/views/profile/**',
                     'resources/views/dashboard.blade.php',
-                    'resources/js/Components/**',
                     'resources/js/Layouts/**',
                     'resources/js/Pages/Auth/**',
                     'resources/js/Pages/Profile/**',
@@ -269,7 +268,7 @@ final class StarterKitDetector
                     'app/Actions/Fortify/**',
                     'app/Concerns/PasswordValidationRules.php',
                     'app/Concerns/ProfileValidationRules.php',
-                    'app/Livewire/Actions/**',
+                    'app/Livewire/Actions/Logout.php',
                     'app/Livewire/Auth/**',
                     'app/Livewire/Settings/**',
                     'app/Http/Controllers/Settings/**',
@@ -286,16 +285,21 @@ final class StarterKitDetector
                     'resources/views/components/placeholder-pattern.blade.php',
                     'resources/views/components/settings/**',
                     'resources/views/components/ui/**',
-                    // Where the Laravel 12 kits keep their layouts.
-                    'resources/views/components/layouts/**',
                     'resources/views/flux/**',
-                    'resources/views/layouts/**',
-                    'resources/views/livewire/**',
+                    // layouts/, partials/ and livewire/ are ordinary Laravel
+                    // conventions that every developer uses, so only the kit's
+                    // own files are claimed -- never the whole directory.
+                    ...self::layoutFiles('resources/views/layouts'),
+                    // Where the Laravel 12 kits keep their layouts instead.
+                    ...self::layoutFiles('resources/views/components/layouts'),
+                    'resources/views/partials/head.blade.php',
+                    'resources/views/partials/settings-heading.blade.php',
+                    'resources/views/livewire/auth/**',
+                    'resources/views/livewire/settings/**',
                     'resources/views/pages/auth/**',
                     'resources/views/pages/settings/**',
                     'resources/views/auth/**',
                     'resources/views/settings/**',
-                    'resources/views/partials/**',
                     'resources/views/dashboard.blade.php',
                     'routes/auth.php',
                     'routes/settings.php',
@@ -317,6 +321,24 @@ final class StarterKitDetector
                     'database/migrations/*_add_two_factor_columns_to_users_table.php',
                 ],
             ],
+        ];
+    }
+
+    /**
+     * The app and auth layouts a kit ships under a layout directory, without
+     * claiming the directory itself -- a developer's own layouts live there too.
+     *
+     * @return string[]
+     */
+    private static function layoutFiles(string $directory): array
+    {
+        return [
+            $directory . '/app.blade.php',
+            $directory . '/app/**',
+            $directory . '/auth.blade.php',
+            $directory . '/auth/**',
+            $directory . '/guest.blade.php',
+            $directory . '/navigation.blade.php',
         ];
     }
 

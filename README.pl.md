@@ -75,6 +75,7 @@ php artisan inspect
 | `CLEAN INSTALL` | `0` | Gołe `laravel new`. Nic ponad szkieletem. |
 | `CLEAN INSTALL` + nazwa kitu | `0` | Utworzona ze starter kitem, nic na nim nie zbudowane. |
 | `NOT CLEAN` | `1` | Są dodane pliki albo zmieniony plik domyślny. |
+| `NOTHING TO INSPECT` | `1` | Żaden ze skanowanych katalogów nie istnieje. Nigdy nie jest raportowane jako czyste — pusty katalog to nie pusty projekt. |
 
 Środkowy przypadek to ten, którego wcześniej nie dało się odróżnić: apka z `laravel new --livewire` ma około
 60 plików, których nigdy nie napisałeś, i nadal jest pustym projektem.

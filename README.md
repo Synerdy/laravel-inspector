@@ -75,6 +75,7 @@ php artisan inspect
 | `CLEAN INSTALL` | `0` | Bare `laravel new`. Nothing beyond the skeleton. |
 | `CLEAN INSTALL` + kit name | `0` | Created with a starter kit, nothing built on top of it. |
 | `NOT CLEAN` | `1` | Files were added, or a stock file was edited. |
+| `NOTHING TO INSPECT` | `1` | None of the scanned directories exist. Never reported as clean — an empty directory is not an empty project. |
 
 The middle one is the case that used to be hard to see: an app made with `laravel new --livewire` ships around
 60 files you never typed, and it is still an empty project.

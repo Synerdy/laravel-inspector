@@ -49,11 +49,15 @@ final class Inspector
 
         $stockFiles = $this->stockFiles->analyze($root);
 
+        $scanned = array_values(array_diff($this->scanDirectories, $missing));
+
         return new Report(
             root: $root,
             laravelVersion: $laravelVersion,
-            verdict: $this->verdict($added, $starterKits, $stockFiles),
-            scannedDirectories: array_values(array_diff($this->scanDirectories, $missing)),
+            verdict: $scanned === []
+                ? Verdict::NothingToInspect
+                : $this->verdict($added, $starterKits, $stockFiles),
+            scannedDirectories: $scanned,
             missingDirectories: $missing,
             filesScanned: count($files),
             defaultFiles: count($files) - count($nonDefault),

@@ -85,6 +85,7 @@ final class ReportRenderer
                 $report->addedCount(),
                 $report->touchedStockFiles() === [] ? '' : ', stock files edited',
             ),
+            Verdict::NothingToInspect => '  <fg=white;bg=red;options=bold> NOTHING TO INSPECT </> none of the scanned directories exist here.',
         };
 
         $this->output->writeln($line);

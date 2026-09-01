@@ -16,11 +16,17 @@ enum Verdict: string
     case Modified = 'modified';
 
     /**
+     * None of the scanned directories exist, so there is nothing to judge.
+     * Never reported as clean -- silence is not the same as an empty project.
+     */
+    case NothingToInspect = 'nothing_to_inspect';
+
+    /**
      * Whether the application still counts as untouched by the developer.
      * Drives the command's exit code.
      */
     public function isClean(): bool
     {
-        return $this !== self::Modified;
+        return $this === self::Clean || $this === self::CleanWithStarterKit;
     }
 }
